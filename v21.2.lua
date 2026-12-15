@@ -1,4 +1,4 @@
--- VENOX HUB V21.2 | FULL BUG FIX & STABILITY (FLY REVISI)
+-- VENOX HUB V21.2 | FULL BUG FIX & STABILITY (FLY FINAL - MULUS + NOCLIP + HEIGHT)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -183,11 +183,13 @@ local QUEST_LIST = {
     {Name="Haunted",    Lv=400, Pos=Vector3.new(-9000, 30, 5000)},
 }
 
--- KONFIGURASI AUTO QUEST (REVISI: SEDANG, ANTI NYANGKUT LAUT)
-local QUEST_ARRIVAL_RADIUS = 28
-local QUEST_FLY_SPEED = 32
-local QUEST_SLOW_RADIUS = 250
-local QUEST_MIN_SPEED = 12
+-- KONFIGURASI AUTO QUEST (FINAL: MULUS, ANTI STIK, JAUH CEPAT DEKAT LAMBAT)
+local QUEST_ARRIVAL_RADIUS = 30
+local QUEST_FLY_SPEED_FAR = 42     -- maksimal 42, nggak bikin patah-patah/stik
+local QUEST_FLY_SPEED_NEAR = 16    -- minimal 16, tetap jalan nggak berhenti
+local QUEST_SLOW_RADIUS = 350      -- mulai melambat halus di jarak 350
+local QUEST_NOCLIP = true
+local QUEST_FLY_HEIGHT = 22
 
 local ShopLog = {}
 local shopTab = "Swords"
@@ -199,7 +201,7 @@ local FarmBossMode = false
 local AutoQuest = false
 
 -- BUG 3 FIX: movement lock global
-local movementLock = nil  -- nil = bebas, "farm" = AutoFarm, "quest" = AutoQuest Fly
+local movementLock = nil
 
 -- BUG 6 FIX: cooldown pembelian
 local buyCooldown = {}
@@ -287,7 +289,7 @@ local function getMyLevel()
     return 1
 end
 
--- BUG 4 FIX: cleanUtility nggak reset PlatformStand kalau questFlyBV aktif
+-- BUG 4 FIX
 local function cleanUtility()
     if floatBV then pcall(function() floatBV:Destroy() end) floatBV = nil end
     if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
@@ -311,7 +313,7 @@ local function cleanUtility()
     if not questFlyBV and movementLock == "farm" then movementLock = nil end
 end
 
--- BUG 3 FIX: AutoFarm pakai movementLock
+-- AutoFarm
 task.spawn(function()
     while VENOX_RUNNING and gui and gui.Parent do
         task.wait(0.1)
@@ -323,9 +325,7 @@ task.spawn(function()
 
             if C.AllInOne then
                 if movementLock == nil then movementLock = "farm" end
-                if movementLock ~= "farm" then
-                    -- AutoQuest lagi jalan, skip AutoFarm
-                else
+                if movementLock == "farm" then
                     if not noclipConn then
                         noclipConn = RunService.Stepped:Connect(function()
                             local c = LocalPlayer.Character
@@ -393,14 +393,41 @@ task.spawn(function()
     end
 end)
 
--- AUTO QUEST FLY (REVISI: speed sedang, anti nyangkut laut)
+-- AUTO QUEST FLY FINAL (MULUS, ANTI STIK, NOCLIP, HEIGHT 22)
 local questTargetPos = nil
 local questLastProgress = 0
 local questLastPos = nil
+local questNoclipConn = nil
+
+local function questEnableNoclip()
+    if not QUEST_NOCLIP then return end
+    if questNoclipConn then return end
+    questNoclipConn = RunService.Stepped:Connect(function()
+        local c = LocalPlayer.Character
+        if c then
+            for _, p in ipairs(c:GetDescendants()) do
+                if p:IsA("BasePart") then p.CanCollide = false end
+            end
+        end
+    end)
+end
+
+local function questDisableNoclip()
+    if questNoclipConn then
+        pcall(function() questNoclipConn:Disconnect() end)
+        questNoclipConn = nil
+    end
+    local c = LocalPlayer.Character
+    if c then
+        for _, p in ipairs(c:GetDescendants()) do
+            if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end
+        end
+    end
+end
 
 task.spawn(function()
     while VENOX_RUNNING and gui and gui.Parent do
-        task.wait(0.1)
+        task.wait(0.05)
         if AutoQuest then
             if movementLock == nil then movementLock = "quest" end
             if movementLock == "quest" then
@@ -416,8 +443,10 @@ task.spawn(function()
                     end
 
                     if bestIsland then
+                        questEnableNoclip()
+
                         if not questTargetPos then
-                            questTargetPos = bestIsland.Pos + Vector3.new(0, 5, 0)
+                            questTargetPos = bestIsland.Pos + Vector3.new(0, QUEST_FLY_HEIGHT, 0)
                             questLastProgress = tick()
                             questLastPos = hrp.Position
                         end
@@ -426,7 +455,6 @@ task.spawn(function()
                         local delta = targetPos - hrp.Position
                         local dist = delta.Magnitude
 
-                        -- anti nyangkut
                         if (tick() - questLastProgress) > 3 and dist > QUEST_ARRIVAL_RADIUS then
                             if questLastPos and (hrp.Position - questLastPos).Magnitude < 1 then
                                 if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
@@ -446,18 +474,25 @@ task.spawn(function()
                                 questFlyBV = Instance.new("BodyVelocity")
                                 questFlyBV.Name = "VenoxFly"
                                 questFlyBV.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-                                questFlyBV.P = 3000
+                                questFlyBV.P = 4000
                                 questFlyBV.Parent = hrp
                             end
 
-                            local speed = QUEST_FLY_SPEED
+                            -- Speed proporsional halus (anti stik)
+                            local speed = QUEST_FLY_SPEED_FAR
                             if dist < QUEST_SLOW_RADIUS then
                                 local ratio = dist / QUEST_SLOW_RADIUS
-                                speed = math.max(QUEST_MIN_SPEED, QUEST_FLY_SPEED * ratio)
+                                speed = QUEST_FLY_SPEED_NEAR + (QUEST_FLY_SPEED_FAR - QUEST_FLY_SPEED_NEAR) * ratio
+                                speed = math.max(QUEST_FLY_SPEED_NEAR, speed)
                             end
 
                             local dir = (dist > 0.1) and delta.Unit or Vector3.zero
-                            questFlyBV.Velocity = dir * speed
+                            local desiredY = targetPos.Y
+                            local currentY = hrp.Position.Y
+                            local yDiff = desiredY - currentY
+                            local yVel = math.clamp(yDiff * 2.5, -18, 18)
+
+                            questFlyBV.Velocity = dir * speed + Vector3.new(0, yVel, 0)
                             hrp.CFrame = CFrame.new(hrp.Position, Vector3.new(targetPos.X, hrp.Position.Y, targetPos.Z))
                         else
                             if questFlyBV then
@@ -467,11 +502,13 @@ task.spawn(function()
                             hum.PlatformStand = false
                             movementLock = nil
                             questTargetPos = nil
+                            questDisableNoclip()
                         end
                     else
                         if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
                         if movementLock == "quest" then movementLock = nil end
                         questTargetPos = nil
+                        questDisableNoclip()
                     end
                 end
             end
@@ -479,6 +516,7 @@ task.spawn(function()
             if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
             if movementLock == "quest" then movementLock = nil end
             questTargetPos = nil
+            questDisableNoclip()
             local char = LocalPlayer.Character
             if char then
                 local hum = char:FindFirstChildOfClass("Humanoid")
@@ -853,7 +891,7 @@ local function showPage(page)
         ct.TextXAlignment = Enum.TextXAlignment.Left; ct.ZIndex = 6
         local cb = Instance.new("TextLabel", row2)
         cb.Size = UDim2.new(1, -20, 1, -30); cb.Position = UDim2.fromOffset(10, 30)
-        cb.BackgroundTransparency = 1; cb.Text = "• Full Bug Fix & Stability\n• Auto Quest Fly speed sedang & stabil\n• Anti nyangkut di tengah laut\n• Shop & Respawn Fix"
+        cb.BackgroundTransparency = 1; cb.Text = "• Full Bug Fix & Stability\n• Auto Quest Fly speed mulus & anti stik\n• NoClip otomatis saat fly\n• Ketinggian fly aman (22 stud)"
         cb.TextColor3 = WHITE; cb.Font = Enum.Font.Gotham; cb.TextSize = 11
         cb.TextWrapped = true; cb.TextXAlignment = Enum.TextXAlignment.Left; cb.TextYAlignment = Enum.TextYAlignment.Top; cb.ZIndex = 6
 
@@ -979,4 +1017,4 @@ _G.VENOX_HUB = {kill = function()
     questTargetPos = nil
     gui:Destroy()
 end}
-print("[VENOX HUB V21.2] Full Bug Fix & Stability (Fly Revisi)")
+print("[VENOX HUB V21.2] Full Bug Fix & Stability (Fly Final)") 
