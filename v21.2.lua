@@ -8,7 +8,7 @@ local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
--- ===== GLOBAL FLAG ANTI DOUBLE-RUN (T14) =====
+-- ===== GLOBAL FLAG ANTI DOUBLE-RUN =====
 if _G.VENOX_RUNNING_GLOBAL then
     _G.VENOX_RUNNING_GLOBAL = false
     task.wait(0.6)
@@ -284,7 +284,6 @@ local lastAttackTime = 0
 local floatBV = nil
 local noclipConn = nil
 
--- ===== LEVEL (T7) =====
 local function getMyLevel()
     local sources = {
         LocalPlayer:FindFirstChild("Data"),
@@ -299,7 +298,6 @@ local function getMyLevel()
     return nil
 end
 
--- ===== FLY STATE =====
 local questTargetPos = nil
 local questLastProgress = 0
 local questLastPos = nil
@@ -532,7 +530,7 @@ addConn(RunService.RenderStepped:Connect(function(dt)
         local newY = curY + (targetY - curY) * math.min(dt * 4, 1)
         nextPos = Vector3.new(nextPos.X, newY, nextPos.Z)
         if dir.Magnitude > 0.01 then
-            hrp.CFrame = CFrame.lookAt(nextPos, Vector3.new(targetPos.X, newPos.Y, targetPos.Z))
+            hrp.CFrame = CFrame.lookAt(nextPos, Vector3.new(targetPos.X, nextPos.Y, targetPos.Z))
         else
             hrp.CFrame = CFrame.new(nextPos)
         end
@@ -934,7 +932,7 @@ farmBtn.MouseButton1Click:Connect(function() showPage("Farming") end)
 shopBtn.MouseButton1Click:Connect(function() showPage("Toko") end)
 aboutBtn.MouseButton1Click:Connect(function() showPage("About") end)
 
--- ===== RESPAWN CLEANUP (T15) =====
+-- ===== RESPAWN CLEANUP =====
 addConn(LocalPlayer.CharacterAdded:Connect(function(char)
     questStopFly()
     cleanUtility()
@@ -1012,7 +1010,7 @@ addConn(UserInputService.InputChanged:Connect(function(input)
     if input == dragInput and dragging then updateDrag(input) end
 end))
 
--- ===== RESPONSIVE UI SIZE (T10) =====
+-- ===== RESPONSIVE UI SIZE =====
 local function updateUISize()
     local vp = workspace.CurrentCamera.ViewportSize
     local w = math.min(600, vp.X - 20)
