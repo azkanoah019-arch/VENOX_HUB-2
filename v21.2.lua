@@ -1,4 +1,4 @@
--- VENOX HUB V21.2 | FULL BUG FIX & STABILITY (FLY FINAL - MULUS + NOCLIP + HEIGHT)
+-- VENOX HUB V21.2 | FLY V5.2 FINAL (AUDIT PATCHED LENGKAP)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -8,18 +8,36 @@ local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
-if _G.VENOX_HUB and _G.VENOX_HUB.kill then _G.VENOX_HUB.kill() task.wait(0.5) end
+-- ===== GLOBAL FLAG ANTI DOUBLE-RUN (T14) =====
+if _G.VENOX_RUNNING_GLOBAL then
+    _G.VENOX_RUNNING_GLOBAL = false
+    task.wait(0.6)
+end
+_G.VENOX_RUNNING_GLOBAL = true
+
+if _G.VENOX_HUB and _G.VENOX_HUB.kill then
+    pcall(_G.VENOX_HUB.kill)
+    task.wait(0.5)
+end
 for _, v in pairs(LocalPlayer.PlayerGui:GetChildren()) do
-    if v:IsA("ScreenGui") and (v.Name == "VENOXHUB" or v.Name == "VENOX_GAVZ") then v:Destroy() end
+    if v:IsA("ScreenGui") and (v.Name == "VENOXHUB" or v.Name == "VENOX_GAVZ") then
+        pcall(function() v:Destroy() end)
+    end
 end
 for _, v in pairs(Workspace:GetDescendants()) do
-    if v.Name == "VenoxFloat" or v.Name == "VenoxFly" then v:Destroy() end
+    if v.Name == "VenoxFloat" or v.Name == "VenoxFly" then
+        pcall(function() v:Destroy() end)
+    end
 end
 
 local VENOX_RUNNING = true
 local conns = {}
-local function addConn(c) if c then table.insert(conns, c) end return c end
+local function addConn(c)
+    if c then table.insert(conns, c) end
+    return c
+end
 
+-- ===== GUI =====
 local gui = Instance.new("ScreenGui")
 gui.Name = "VENOXHUB"
 gui.ResetOnSpawn = false
@@ -28,7 +46,6 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.DisplayOrder = 999
 gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
--- COLOR PALETTE
 local GREEN  = Color3.fromRGB(0, 210, 110)
 local DARK   = Color3.fromRGB(10, 20, 15)
 local PANEL  = Color3.fromRGB(15, 30, 22)
@@ -37,11 +54,17 @@ local YELLOW = Color3.fromRGB(255, 215, 0)
 local RED    = Color3.fromRGB(255, 80, 80)
 local SIDEBAR= Color3.fromRGB(5, 12, 8)
 
--- MAIN FRAME
+local cam = workspace.CurrentCamera
+local function getUISize()
+    local vp = cam.ViewportSize
+    return math.min(600, vp.X - 20), math.min(380, vp.Y - 40), vp.X
+end
+local maxW, maxH = getUISize()
+
 local main = Instance.new("Frame")
 main.Name = "MainFrame"
-main.Size = UDim2.new(0, 600, 0, 380)
-main.Position = UDim2.new(0.5, -300, 0.5, -190)
+main.Size = UDim2.new(0, maxW, 0, maxH)
+main.Position = UDim2.new(0.5, -maxW/2, 0.5, -maxH/2)
 main.BackgroundColor3 = DARK
 main.BorderSizePixel = 0
 main.ZIndex = 2
@@ -49,9 +72,9 @@ main.Parent = gui
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
 local mainStroke = Instance.new("UIStroke", main); mainStroke.Color = GREEN; mainStroke.Thickness = 1.5
 
--- SIDEBAR KIRI
 local sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 150, 1, 0)
+local sidebarW = math.clamp(math.floor(maxW * 0.28), 110, 150)
+sidebar.Size = UDim2.new(0, sidebarW, 1, 0)
 sidebar.BackgroundColor3 = SIDEBAR
 sidebar.ZIndex = 3
 sidebar.Parent = main
@@ -66,6 +89,15 @@ title.BackgroundTransparency = 1; title.Text = "MILIK @NoahBusted404"
 title.TextColor3 = WHITE; title.Font = Enum.Font.GothamBold; title.TextSize = 13
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.ZIndex = 4; title.Parent = sidebar
+title.Active = false
+
+local dragBar = Instance.new("TextButton")
+dragBar.Size = UDim2.new(1, 0, 0, 55)
+dragBar.Position = UDim2.new(0, 0, 0, 0)
+dragBar.BackgroundTransparency = 1
+dragBar.Text = ""
+dragBar.ZIndex = 20
+dragBar.Parent = sidebar
 
 local function navButton(text, icon, yPos)
     local b = Instance.new("TextButton")
@@ -73,61 +105,55 @@ local function navButton(text, icon, yPos)
     b.BackgroundColor3 = SIDEBAR; b.Text = ""
     b.ZIndex = 4; b.BorderSizePixel = 0; b.AutoButtonColor = false; b.Parent = sidebar
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
-    
     local txt = Instance.new("TextLabel")
     txt.Size = UDim2.new(1, -40, 1, 0); txt.Position = UDim2.fromOffset(40, 0)
     txt.BackgroundTransparency = 1; txt.Text = text
     txt.TextColor3 = WHITE; txt.Font = Enum.Font.GothamBold; txt.TextSize = 13
     txt.TextXAlignment = Enum.TextXAlignment.Left; txt.ZIndex = 5; txt.Parent = b
-    
     local icn = Instance.new("TextLabel")
     icn.Size = UDim2.fromOffset(30, 30); icn.Position = UDim2.new(0, 10, 0.5, -15)
     icn.BackgroundTransparency = 1; icn.Text = icon
     icn.TextColor3 = WHITE; icn.Font = Enum.Font.GothamBold; icn.TextSize = 16
     icn.ZIndex = 5; icn.Parent = b
-    
     return b, txt, icn
 end
 
 local homeBtn, homeTxt, homeIcn = navButton("Home", "🏠", 60)
 local farmBtn, farmTxt, farmIcn = navButton("Farming", "⚔️", 100)
-local shopBtn, shopTxt, shopIcn = navButton("Toko", "🛒", 140) 
+local shopBtn, shopTxt, shopIcn = navButton("Toko", "🛒", 140)
 local aboutBtn, aboutTxt, aboutIcn = navButton("About", "ℹ️", 180)
 
--- HEADER KANAN
 local close = Instance.new("TextButton")
 close.Size = UDim2.fromOffset(30, 30); close.Position = UDim2.new(1, -45, 0, 15)
 close.BackgroundColor3 = DARK; close.Text = "X"; close.TextColor3 = WHITE
 close.Font = Enum.Font.GothamBold; close.TextSize = 14; close.ZIndex = 5; close.Parent = main
 Instance.new("UICorner", close).CornerRadius = UDim.new(0, 6)
-Instance.new("UIStroke", close).Color = GREEN
+local closeStroke = Instance.new("UIStroke", close); closeStroke.Color = GREEN
 
 local minimize = Instance.new("TextButton")
 minimize.Size = UDim2.fromOffset(30, 30); minimize.Position = UDim2.new(1, -85, 0, 15)
 minimize.BackgroundColor3 = DARK; minimize.Text = "-"; minimize.TextColor3 = WHITE
 minimize.Font = Enum.Font.GothamBold; minimize.TextSize = 14; minimize.ZIndex = 5; minimize.Parent = main
 Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 6)
-Instance.new("UIStroke", minimize).Color = GREEN
+local minStroke = Instance.new("UIStroke", minimize); minStroke.Color = GREEN
 
--- FLOATING LOGO
 local floatingLogo = Instance.new("TextButton")
 floatingLogo.Size = UDim2.fromOffset(50, 50); floatingLogo.Position = UDim2.new(0, 15, 0.5, -25)
 floatingLogo.BackgroundColor3 = DARK; floatingLogo.Text = "VX"
 floatingLogo.TextColor3 = GREEN; floatingLogo.TextSize = 18; floatingLogo.Font = Enum.Font.GothamBold
 floatingLogo.Visible = false; floatingLogo.ZIndex = 10; floatingLogo.Parent = gui
 Instance.new("UICorner", floatingLogo).CornerRadius = UDim.new(1, 0)
-Instance.new("UIStroke", floatingLogo).Color = GREEN
+local floatStroke = Instance.new("UIStroke", floatingLogo); floatStroke.Color = GREEN
 
--- KONTEN KANAN
 local content = Instance.new("Frame")
-content.Size = UDim2.new(1, -150, 1, 0); content.Position = UDim2.fromOffset(150, 0)
+content.Size = UDim2.new(1, -sidebarW, 1, 0); content.Position = UDim2.fromOffset(sidebarW, 0)
 content.BackgroundTransparency = 1; content.ZIndex = 3; content.Parent = main
 local contentScroll = Instance.new("ScrollingFrame", content)
 contentScroll.Size = UDim2.new(1, -10, 1, -10); contentScroll.Position = UDim2.fromOffset(5, 5)
 contentScroll.BackgroundTransparency = 1; contentScroll.BorderSizePixel = 0
 contentScroll.ScrollBarThickness = 2; contentScroll.ScrollBarImageColor3 = GREEN
 contentScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-contentScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y 
+contentScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 
 local function clearContent()
     for _, v in ipairs(contentScroll:GetChildren()) do
@@ -135,7 +161,7 @@ local function clearContent()
     end
 end
 
--- SHOP DB
+-- ===== DATA =====
 local SHOP = {
     Swords = {
         {"Katana", "Katana", 1000}, {"Cutlass", "Cutlass", 1000}, {"Iron Mace", "Iron Mace", 25000},
@@ -158,15 +184,13 @@ local SHOP = {
     }
 }
 
--- DAFTAR BOSS
 local BOSS_LIST = {
     "The Gorilla King", "Bobby", "The Saw", "Yeti", "Mob Leader", "Vice Admiral",
-    "Saber Expert", "Warden", "Chief Warden", "Swan", "Magma Admiral", 
-    "Fishman Lord", "Wysper", "Thunder God", "Dragon", "Cyborg", "Ice Admiral", 
+    "Saber Expert", "Warden", "Chief Warden", "Swan", "Magma Admiral",
+    "Fishman Lord", "Wysper", "Thunder God", "Dragon", "Cyborg", "Ice Admiral",
     "Darkbeard", "Longma", "Soul Reaper", "Cursed Captain", "Cake Queen"
 }
 
--- AUTO QUEST LIST
 local QUEST_LIST = {
     {Name="Bandit",     Lv=1,   Pos=Vector3.new(1040, 16, 1180)},
     {Name="Monkey",     Lv=10,  Pos=Vector3.new(-1600, 30, 150)},
@@ -183,13 +207,12 @@ local QUEST_LIST = {
     {Name="Haunted",    Lv=400, Pos=Vector3.new(-9000, 30, 5000)},
 }
 
--- KONFIGURASI AUTO QUEST (FINAL: MULUS, ANTI STIK, JAUH CEPAT DEKAT LAMBAT)
-local QUEST_ARRIVAL_RADIUS = 30
-local QUEST_FLY_SPEED_FAR = 42     -- maksimal 42, nggak bikin patah-patah/stik
-local QUEST_FLY_SPEED_NEAR = 16    -- minimal 16, tetap jalan nggak berhenti
-local QUEST_SLOW_RADIUS = 350      -- mulai melambat halus di jarak 350
+local QUEST_ARRIVAL_RADIUS = 32
+local QUEST_FLY_SPEED_FAR = 75
+local QUEST_FLY_SPEED_NEAR = 22
+local QUEST_SLOW_RADIUS = 300
 local QUEST_NOCLIP = true
-local QUEST_FLY_HEIGHT = 22
+local QUEST_FLY_HEIGHT = 25
 
 local ShopLog = {}
 local shopTab = "Swords"
@@ -199,16 +222,17 @@ local SelectedBoss = "Semua Boss"
 local FarmMobMode = false
 local FarmBossMode = false
 local AutoQuest = false
-
--- BUG 3 FIX: movement lock global
 local movementLock = nil
-
--- BUG 6 FIX: cooldown pembelian
 local buyCooldown = {}
+local cachedCommF = nil
 
 local function getCommF()
+    if cachedCommF and cachedCommF.Parent then return cachedCommF end
     local rem = ReplicatedStorage:FindFirstChild("Remotes")
-    if rem then return rem:FindFirstChild("CommF_") end
+    if rem then
+        cachedCommF = rem:FindFirstChild("CommF_")
+        return cachedCommF
+    end
     return nil
 end
 
@@ -217,35 +241,20 @@ local function addLog(msg, color)
     if #ShopLog > 8 then table.remove(ShopLog, 1) end
 end
 
--- BUG 5 FIX: buyItem cek response server + coba nama pendek
 local function buyItem(itemName)
     local commF = getCommF()
     if not commF then addLog("CommF_ not found", RED); return false end
-    
     local names = {itemName}
     local short = itemName:match("^([^%-]+)")
     if short and short ~= itemName then table.insert(names, short) end
-    
     for _, nm in ipairs(names) do
-        local ok, res = pcall(function() 
-            return commF:InvokeServer("BuyItem", nm) 
-        end)
-        if ok and res == true then 
-            addLog("Bought: "..nm, GREEN)
-            return true 
-        end
+        local ok, res = pcall(function() return commF:InvokeServer("BuyItem", nm) end)
+        if ok and res == true then addLog("Bought: "..nm, GREEN); return true end
     end
-    
     for _, nm in ipairs(names) do
-        local ok, res = pcall(function() 
-            return commF:InvokeServer("Buy", nm) 
-        end)
-        if ok and res == true then 
-            addLog("Bought: "..nm, GREEN)
-            return true 
-        end
+        local ok, res = pcall(function() return commF:InvokeServer("Buy", nm) end)
+        if ok and res == true then addLog("Bought: "..nm, GREEN); return true end
     end
-    
     addLog("Failed: "..itemName, RED)
     return false
 end
@@ -254,15 +263,11 @@ local function buyHaki(hakiName)
     local commF = getCommF()
     if not commF then return false end
     local ok, res = pcall(function() return commF:InvokeServer(hakiName) end)
-    if ok and res == true then 
-        addLog("Haki: "..hakiName, GREEN)
-        return true 
-    end
+    if ok and res == true then addLog("Haki: "..hakiName, GREEN); return true end
     addLog("Haki Failed: "..hakiName, RED)
     return false
 end
 
--- CORE LOGIC
 local CombatRemotes = {}
 for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
     if obj:IsA("RemoteEvent") then
@@ -277,127 +282,32 @@ local C = { AllInOne = false }
 local currentTarget = nil
 local lastAttackTime = 0
 local floatBV = nil
-local questFlyBV = nil
 local noclipConn = nil
 
+-- ===== LEVEL (T7) =====
 local function getMyLevel()
-    local stats = LocalPlayer:FindFirstChild("Data") or LocalPlayer:FindFirstChild("leaderstats")
-    if stats then
-        local lvl = stats:FindFirstChild("Level") or stats:FindFirstChild("Lvl")
-        if lvl then return lvl.Value end
+    local sources = {
+        LocalPlayer:FindFirstChild("Data"),
+        LocalPlayer:FindFirstChild("leaderstats")
+    }
+    for _, src in ipairs(sources) do
+        if src then
+            local lvl = src:FindFirstChild("Level") or src:FindFirstChild("Lvl")
+            if lvl and lvl:IsA("ValueBase") then return lvl.Value end
+        end
     end
-    return 1
+    return nil
 end
 
--- BUG 4 FIX
-local function cleanUtility()
-    if floatBV then pcall(function() floatBV:Destroy() end) floatBV = nil end
-    if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
-    local char = LocalPlayer.Character
-    if char then
-        local hum = char:FindFirstChildOfClass("Humanoid")
-        if hum then
-            pcall(function()
-                if not questFlyBV and hum.PlatformStand then 
-                    hum.PlatformStand = false 
-                end
-                if not questFlyBV and hum:GetState() == Enum.HumanoidStateType.Physics then 
-                    hum:ChangeState(Enum.HumanoidStateType.Freefall) 
-                end
-            end)
-        end
-        for _, p in ipairs(char:GetDescendants()) do
-            if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end
-        end
-    end
-    if not questFlyBV and movementLock == "farm" then movementLock = nil end
-end
-
--- AutoFarm
-task.spawn(function()
-    while VENOX_RUNNING and gui and gui.Parent do
-        task.wait(0.1)
-        local char = LocalPlayer.Character
-        if char and char:FindFirstChild("HumanoidRootPart") then
-            local hrp = char.HumanoidRootPart
-            local hum = char:FindFirstChildOfClass("Humanoid")
-            local center = hrp.Position
-
-            if C.AllInOne then
-                if movementLock == nil then movementLock = "farm" end
-                if movementLock == "farm" then
-                    if not noclipConn then
-                        noclipConn = RunService.Stepped:Connect(function()
-                            local c = LocalPlayer.Character
-                            if c then for _, p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
-                        end)
-                    end
-
-                    local enemies = Workspace:FindFirstChild("Enemies")
-                    if enemies then
-                        local best, dist = nil, 500
-                        for _, e in ipairs(enemies:GetChildren()) do
-                            if e:FindFirstChild("HumanoidRootPart") and e:FindFirstChild("Humanoid") and e.Humanoid.Health > 0 then
-                                local nm = e.Name:lower()
-                                local isBoss = false
-                                for _, b in ipairs(BOSS_LIST) do
-                                    if nm:find(b:lower()) then isBoss = true break end
-                                end
-                                
-                                if FarmMobMode and isBoss then continue end
-                                if FarmBossMode and not isBoss then continue end
-                                if FarmBossMode and SelectedBoss ~= "Semua Boss" and not nm:find(SelectedBoss:lower()) then continue end
-
-                                local d = (center - e.HumanoidRootPart.Position).Magnitude
-                                if d < dist then dist = d; best = e end
-                            end
-                        end
-                        if best then currentTarget = best else currentTarget = nil end
-                    end
-
-                    if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("HumanoidRootPart") then
-                        local targetPos = currentTarget.HumanoidRootPart.Position + Vector3.new(0, 9, 0)
-                        
-                        if not floatBV or not floatBV.Parent then
-                            if hum then hum.PlatformStand = true end
-                            floatBV = Instance.new("BodyVelocity")
-                            floatBV.Name = "VenoxFloat"; floatBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
-                            floatBV.Velocity = Vector3.zero; floatBV.P = 2500; floatBV.Parent = hrp
-                        end
-                        
-                        local delta = targetPos - hrp.Position
-                        if delta.Magnitude > 1 then
-                            floatBV.Velocity = delta.Unit * math.clamp(delta.Magnitude * 5, 0, 50) 
-                        else
-                            floatBV.Velocity = Vector3.zero
-                            local look = CFrame.lookAt(hrp.Position, Vector3.new(currentTarget.HumanoidRootPart.Position.X, hrp.Position.Y, currentTarget.HumanoidRootPart.Position.Z))
-                            hrp.CFrame = hrp.CFrame:Lerp(look, 0.3)
-                        end
-
-                        if tick() - lastAttackTime > 0.33 then
-                            lastAttackTime = tick()
-                            for _, remote in ipairs(CombatRemotes) do pcall(function() remote:FireServer(currentTarget.HumanoidRootPart) end) end
-                            local tool = char:FindFirstChildOfClass("Tool")
-                            if tool then pcall(function() tool:Activate() end) end
-                            local vu = game:GetService("VirtualUser"); vu:CaptureController(); vu:ClickButton1(Vector2.new())
-                        end
-                    else
-                        cleanUtility()
-                    end
-                end
-            else
-                currentTarget = nil
-                cleanUtility()
-            end
-        end
-    end
-end)
-
--- AUTO QUEST FLY FINAL (MULUS, ANTI STIK, NOCLIP, HEIGHT 22)
+-- ===== FLY STATE =====
 local questTargetPos = nil
 local questLastProgress = 0
 local questLastPos = nil
 local questNoclipConn = nil
+local questFlying = false
+local questReached = false
+local questBlacklist = {}
+local origCollide = {}
 
 local function questEnableNoclip()
     if not QUEST_NOCLIP then return end
@@ -406,7 +316,10 @@ local function questEnableNoclip()
         local c = LocalPlayer.Character
         if c then
             for _, p in ipairs(c:GetDescendants()) do
-                if p:IsA("BasePart") then p.CanCollide = false end
+                if p:IsA("BasePart") then
+                    if origCollide[p] == nil then origCollide[p] = p.CanCollide end
+                    p.CanCollide = false
+                end
             end
         end
     end)
@@ -420,137 +333,256 @@ local function questDisableNoclip()
     local c = LocalPlayer.Character
     if c then
         for _, p in ipairs(c:GetDescendants()) do
-            if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end
+            if p:IsA("BasePart") then
+                local orig = origCollide[p]
+                p.CanCollide = (orig == nil) and true or orig
+                origCollide[p] = nil
+            end
         end
     end
 end
 
+local function questStopFly()
+    questFlying = false
+    questDisableNoclip()
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then pcall(function() hum.PlatformStand = false end) end
+    end
+    if movementLock == "quest" then movementLock = nil end
+    questTargetPos = nil
+end
+
+local function cleanUtility()
+    if floatBV then pcall(function() floatBV:Destroy() end) floatBV = nil end
+    if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
+    if questFlying or movementLock == "quest" then return end
+    questTargetPos = nil
+    questLastProgress = 0
+    questLastPos = nil
+    local char = LocalPlayer.Character
+    if char then
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            pcall(function()
+                if hum.PlatformStand then hum.PlatformStand = false end
+                if hum:GetState() == Enum.HumanoidStateType.Physics then
+                    hum:ChangeState(Enum.HumanoidStateType.Freefall)
+                end
+            end)
+        end
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end
+        end
+    end
+    if movementLock == "farm" then movementLock = nil end
+end
+
+-- ===== AUTO FARM =====
 task.spawn(function()
-    while VENOX_RUNNING and gui and gui.Parent do
-        task.wait(0.05)
-        if AutoQuest then
-            if movementLock == nil then movementLock = "quest" end
-            if movementLock == "quest" then
-                local char = LocalPlayer.Character
-                if char and char:FindFirstChild("HumanoidRootPart") and char:FindFirstChildOfClass("Humanoid") then
-                    local hrp = char.HumanoidRootPart
-                    local hum = char:FindFirstChildOfClass("Humanoid")
-                    local lvl = getMyLevel()
-
-                    local bestIsland = nil
-                    for i = #QUEST_LIST, 1, -1 do
-                        if lvl >= QUEST_LIST[i].Lv then bestIsland = QUEST_LIST[i] break end
+    while VENOX_RUNNING and _G.VENOX_RUNNING_GLOBAL do
+        if not gui or not gui.Parent then task.wait(0.5) continue end
+        task.wait(0.1)
+        if AutoQuest then continue end
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            local hrp = char.HumanoidRootPart
+            local hum = char:FindFirstChildOfClass("Humanoid")
+            local center = hrp.Position
+            if C.AllInOne then
+                if movementLock == nil then movementLock = "farm" end
+                if movementLock == "farm" then
+                    if not noclipConn then
+                        noclipConn = RunService.Stepped:Connect(function()
+                            local c = LocalPlayer.Character
+                            if c then
+                                for _, p in ipairs(c:GetDescendants()) do
+                                    if p:IsA("BasePart") then p.CanCollide = false end
+                                end
+                            end
+                        end)
                     end
-
-                    if bestIsland then
-                        questEnableNoclip()
-
-                        if not questTargetPos then
-                            questTargetPos = bestIsland.Pos + Vector3.new(0, QUEST_FLY_HEIGHT, 0)
-                            questLastProgress = tick()
-                            questLastPos = hrp.Position
+                    local enemies = Workspace:FindFirstChild("Enemies")
+                    if enemies then
+                        local best, dist = nil, 500
+                        for _, e in ipairs(enemies:GetChildren()) do
+                            if e:FindFirstChild("HumanoidRootPart") and e:FindFirstChild("Humanoid") and e.Humanoid.Health > 0 then
+                                local nm = e.Name:lower()
+                                local isBoss = false
+                                for _, b in ipairs(BOSS_LIST) do
+                                    if nm:find(b:lower()) then isBoss = true break end
+                                end
+                                if FarmMobMode and isBoss then continue end
+                                if FarmBossMode and not isBoss then continue end
+                                if FarmBossMode and SelectedBoss ~= "Semua Boss" and not nm:find(SelectedBoss:lower()) then continue end
+                                local d = (center - e.HumanoidRootPart.Position).Magnitude
+                                if d < dist then dist = d; best = e end
+                            end
                         end
-
-                        local targetPos = questTargetPos
+                        if best then currentTarget = best else currentTarget = nil end
+                    end
+                    if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("HumanoidRootPart") then
+                        local targetPos = currentTarget.HumanoidRootPart.Position + Vector3.new(0, 9, 0)
+                        if not floatBV or not floatBV.Parent then
+                            if hum then hum.PlatformStand = true end
+                            floatBV = Instance.new("BodyVelocity")
+                            floatBV.Name = "VenoxFloat"; floatBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+                            floatBV.Velocity = Vector3.zero; floatBV.P = 2500; floatBV.Parent = hrp
+                        end
                         local delta = targetPos - hrp.Position
-                        local dist = delta.Magnitude
-
-                        if (tick() - questLastProgress) > 3 and dist > QUEST_ARRIVAL_RADIUS then
-                            if questLastPos and (hrp.Position - questLastPos).Magnitude < 1 then
-                                if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-                                questTargetPos = nil
-                                questLastProgress = tick()
-                            else
-                                questLastProgress = tick()
-                                questLastPos = hrp.Position
-                            end
-                        end
-
-                        if dist > QUEST_ARRIVAL_RADIUS then
-                            hum.PlatformStand = true
-
-                            if not questFlyBV or questFlyBV.Parent ~= hrp then
-                                if questFlyBV then pcall(function() questFlyBV:Destroy() end) end
-                                questFlyBV = Instance.new("BodyVelocity")
-                                questFlyBV.Name = "VenoxFly"
-                                questFlyBV.MaxForce = Vector3.new(1e6, 1e6, 1e6)
-                                questFlyBV.P = 4000
-                                questFlyBV.Parent = hrp
-                            end
-
-                            -- Speed proporsional halus (anti stik)
-                            local speed = QUEST_FLY_SPEED_FAR
-                            if dist < QUEST_SLOW_RADIUS then
-                                local ratio = dist / QUEST_SLOW_RADIUS
-                                speed = QUEST_FLY_SPEED_NEAR + (QUEST_FLY_SPEED_FAR - QUEST_FLY_SPEED_NEAR) * ratio
-                                speed = math.max(QUEST_FLY_SPEED_NEAR, speed)
-                            end
-
-                            local dir = (dist > 0.1) and delta.Unit or Vector3.zero
-                            local desiredY = targetPos.Y
-                            local currentY = hrp.Position.Y
-                            local yDiff = desiredY - currentY
-                            local yVel = math.clamp(yDiff * 2.5, -18, 18)
-
-                            questFlyBV.Velocity = dir * speed + Vector3.new(0, yVel, 0)
-                            hrp.CFrame = CFrame.new(hrp.Position, Vector3.new(targetPos.X, hrp.Position.Y, targetPos.Z))
+                        if delta.Magnitude > 1 then
+                            floatBV.Velocity = delta.Unit * math.clamp(delta.Magnitude * 5, 0, 50)
                         else
-                            if questFlyBV then
-                                pcall(function() questFlyBV:Destroy() end)
-                                questFlyBV = nil
-                            end
-                            hum.PlatformStand = false
-                            movementLock = nil
-                            questTargetPos = nil
-                            questDisableNoclip()
+                            floatBV.Velocity = Vector3.zero
+                            local look = CFrame.lookAt(hrp.Position, Vector3.new(currentTarget.HumanoidRootPart.Position.X, hrp.Position.Y, currentTarget.HumanoidRootPart.Position.Z))
+                            hrp.CFrame = hrp.CFrame:Lerp(look, 0.3)
+                        end
+                        if tick() - lastAttackTime > 0.33 then
+                            lastAttackTime = tick()
+                            for _, remote in ipairs(CombatRemotes) do pcall(function() remote:FireServer(currentTarget.HumanoidRootPart) end) end
+                            local tool = char:FindFirstChildOfClass("Tool")
+                            if tool then pcall(function() tool:Activate() end) end
+                            local vu = game:GetService("VirtualUser"); vu:CaptureController(); vu:ClickButton1(Vector2.new())
                         end
                     else
-                        if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-                        if movementLock == "quest" then movementLock = nil end
-                        questTargetPos = nil
-                        questDisableNoclip()
+                        if floatBV or noclipConn then cleanUtility() end
                     end
                 end
-            end
-        else
-            if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-            if movementLock == "quest" then movementLock = nil end
-            questTargetPos = nil
-            questDisableNoclip()
-            local char = LocalPlayer.Character
-            if char then
-                local hum = char:FindFirstChildOfClass("Humanoid")
-                if hum then pcall(function() hum.PlatformStand = false end) end
+            else
+                currentTarget = nil
+                if floatBV or noclipConn then cleanUtility() end
             end
         end
     end
 end)
 
--- AUTO BUY LOOP
+-- ===== FLY LOOP =====
+addConn(RunService.RenderStepped:Connect(function(dt)
+    if not VENOX_RUNNING or not _G.VENOX_RUNNING_GLOBAL then return end
+    if not AutoQuest then
+        if questFlying then questStopFly() end
+        return
+    end
+    if questReached then return end
+    if movementLock ~= nil and movementLock ~= "quest" then
+        if questFlying then questStopFly() end
+        return
+    end
+    if movementLock == nil then movementLock = "quest" end
+    local char = LocalPlayer.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") or not char:FindFirstChildOfClass("Humanoid") then return end
+    local hrp = char.HumanoidRootPart
+    local hum = char:FindFirstChildOfClass("Humanoid")
+    local lvl = getMyLevel()
+    if not lvl then return end
+    local bestIsland = nil
+    for i = #QUEST_LIST, 1, -1 do
+        local isl = QUEST_LIST[i]
+        if lvl >= isl.Lv then
+            local bl = questBlacklist[isl.Name]
+            if not bl or (tick() - bl) > 15 then
+                bestIsland = isl
+                break
+            end
+        end
+    end
+    if not bestIsland then
+        questStopFly()
+        return
+    end
+    questFlying = true
+    questEnableNoclip()
+    if not questTargetPos then
+        questTargetPos = bestIsland.Pos + Vector3.new(0, QUEST_FLY_HEIGHT, 0)
+        questLastProgress = tick()
+        questLastPos = hrp.Position
+    end
+    local targetPos = questTargetPos
+    local delta = targetPos - hrp.Position
+    local dist = delta.Magnitude
+    if (tick() - questLastProgress) > 3 and dist > QUEST_ARRIVAL_RADIUS then
+        if questLastPos and (hrp.Position - questLastPos).Magnitude < 1 then
+            for _, q in ipairs(QUEST_LIST) do
+                if questTargetPos and (questTargetPos - (q.Pos + Vector3.new(0, QUEST_FLY_HEIGHT, 0))).Magnitude < 5 then
+                    questBlacklist[q.Name] = tick()
+                    break
+                end
+            end
+            questTargetPos = nil
+            questLastProgress = tick()
+        else
+            questLastProgress = tick()
+            questLastPos = hrp.Position
+        end
+    end
+    if dist > QUEST_ARRIVAL_RADIUS then
+        hum.PlatformStand = true
+        local speed = QUEST_FLY_SPEED_FAR
+        if dist < QUEST_SLOW_RADIUS then
+            local ratio = dist / QUEST_SLOW_RADIUS
+            speed = QUEST_FLY_SPEED_NEAR + (QUEST_FLY_SPEED_FAR - QUEST_FLY_SPEED_NEAR) * ratio
+            speed = math.max(QUEST_FLY_SPEED_NEAR, speed)
+        end
+        local dir = (dist > 0.1) and delta.Unit or Vector3.zero
+        local step = math.min(speed * dt, dist)
+        local nextPos = hrp.Position + dir * step
+        local targetY = targetPos.Y
+        local curY = hrp.Position.Y
+        local newY = curY + (targetY - curY) * math.min(dt * 4, 1)
+        nextPos = Vector3.new(nextPos.X, newY, nextPos.Z)
+        if dir.Magnitude > 0.01 then
+            hrp.CFrame = CFrame.lookAt(nextPos, Vector3.new(targetPos.X, newPos.Y, targetPos.Z))
+        else
+            hrp.CFrame = CFrame.new(nextPos)
+        end
+    else
+        questStopFly()
+        questReached = true
+    end
+end))
+
+-- ===== AUTO BUY =====
 task.spawn(function()
-    while VENOX_RUNNING and gui and gui.Parent do
+    while VENOX_RUNNING and _G.VENOX_RUNNING_GLOBAL do
+        if not gui or not gui.Parent then task.wait(0.5) continue end
         task.wait(3)
-        if AutoBuySword then for _, s in ipairs(SHOP.Swords) do buyItem(s[2]); task.wait(0.5) end end
-        if AutoBuyFruit then for _, f in ipairs(SHOP.Fruits) do buyItem(f[2]); task.wait(0.5) end end
-        if AutoBuyHaki then for _, h in ipairs(SHOP.Haki) do buyHaki(h[2]); task.wait(0.5) end end
+        if AutoBuySword then
+            for _, s in ipairs(SHOP.Swords) do
+                if not VENOX_RUNNING then break end
+                buyItem(s[2]); task.wait(0.5)
+            end
+        end
+        if AutoBuyFruit then
+            for _, f in ipairs(SHOP.Fruits) do
+                if not VENOX_RUNNING then break end
+                buyItem(f[2]); task.wait(0.5)
+            end
+        end
+        if AutoBuyHaki then
+            for _, h in ipairs(SHOP.Haki) do
+                if not VENOX_RUNNING then break end
+                buyHaki(h[2]); task.wait(0.5)
+            end
+        end
     end
 end)
 
--- UI HELPER
+-- ===== UI HELPER =====
 local function makeBox(titleTxt, bodyTxt, icon, pos, size)
     local box = Instance.new("Frame")
     box.Size = size; box.Position = pos
     box.BackgroundColor3 = Color3.fromRGB(15, 35, 25); box.BackgroundTransparency = 0.2
     box.ZIndex = 4; box.Parent = contentScroll
     Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
-    local st = Instance.new("UIStroke", box); st.Color = Color3.fromRGB(30, 100, 60); st.Thickness = 1.5
-
+    local st = Instance.new("UIStroke", box)
+    st.Color = Color3.fromRGB(30, 100, 60)
+    st.Thickness = 1.5
     local t = Instance.new("TextLabel", box)
     t.Size = UDim2.new(1, -20, 0, 25); t.Position = UDim2.fromOffset(10, 5)
     t.BackgroundTransparency = 1; t.Text = icon .. "  " .. titleTxt
     t.TextColor3 = GREEN; t.Font = Enum.Font.GothamBold; t.TextSize = 13
     t.TextXAlignment = Enum.TextXAlignment.Left; t.ZIndex = 5
-
     local b = Instance.new("TextLabel", box)
     b.Size = UDim2.new(1, -20, 1, -30); b.Position = UDim2.fromOffset(10, 25)
     b.BackgroundTransparency = 1; b.Text = bodyTxt
@@ -586,20 +618,19 @@ local function makeToggle(parent, label, getter, setter, yPos)
     addConn(btn.MouseButton1Click:Connect(function() setter(not getter()); update() end))
 end
 
--- PAGE ROUTER
+-- ===== PAGE ROUTER =====
 local function showPage(page)
     clearContent()
+    buyCooldown = {}
     homeBtn.BackgroundColor3 = SIDEBAR; farmBtn.BackgroundColor3 = SIDEBAR; shopBtn.BackgroundColor3 = SIDEBAR; aboutBtn.BackgroundColor3 = SIDEBAR
     homeTxt.TextColor3 = WHITE; farmTxt.TextColor3 = WHITE; shopTxt.TextColor3 = WHITE; aboutTxt.TextColor3 = WHITE
     homeIcn.TextColor3 = WHITE; farmIcn.TextColor3 = WHITE; shopIcn.TextColor3 = WHITE; aboutIcn.TextColor3 = WHITE
 
     if page == "Home" then
         homeBtn.BackgroundColor3 = GREEN; homeTxt.TextColor3 = DARK; homeIcn.TextColor3 = DARK
-        
         local topBar = Instance.new("Frame", contentScroll)
         topBar.Size = UDim2.new(1, -20, 0, 80); topBar.Position = UDim2.fromOffset(10, 10)
         topBar.BackgroundTransparency = 1
-        
         local logoBox = Instance.new("TextLabel", topBar)
         logoBox.Size = UDim2.fromOffset(70, 70); logoBox.Position = UDim2.fromOffset(10, 5)
         logoBox.BackgroundColor3 = DARK; logoBox.Text = "VX"
@@ -607,29 +638,26 @@ local function showPage(page)
         logoBox.ZIndex = 5
         local lc = Instance.new("UICorner", logoBox); lc.CornerRadius = UDim.new(1, 0)
         local ls = Instance.new("UIStroke", logoBox); ls.Color = GREEN; ls.Thickness = 2
-        
         local t1 = Instance.new("TextLabel", topBar)
         t1.Size = UDim2.new(1, -100, 0, 30); t1.Position = UDim2.fromOffset(90, 5)
         t1.BackgroundTransparency = 1; t1.Text = "VENOX HUB"
         t1.TextColor3 = WHITE; t1.Font = Enum.Font.GothamBlack; t1.TextSize = 26
         t1.TextXAlignment = Enum.TextXAlignment.Left; t1.ZIndex = 5
-        
         local t2 = Instance.new("TextLabel", topBar)
         t2.Size = UDim2.new(1, -100, 0, 20); t2.Position = UDim2.fromOffset(90, 35)
-        t2.BackgroundTransparency = 1; t2.Text = "V21.2 • DASHBOARD"
+        t2.BackgroundTransparency = 1; t2.Text = "V21.2 • FLY V5.2"
         t2.TextColor3 = GREEN; t2.Font = Enum.Font.GothamBold; t2.TextSize = 12
         t2.TextXAlignment = Enum.TextXAlignment.Left; t2.ZIndex = 5
-        
         local t3 = Instance.new("TextLabel", topBar)
         t3.Size = UDim2.new(1, -100, 0, 20); t3.Position = UDim2.fromOffset(90, 55)
         t3.BackgroundTransparency = 1; t3.Text = "👋 Welcome to VENOX HUB!"
         t3.TextColor3 = WHITE; t3.Font = Enum.Font.Gotham; t3.TextSize = 12
         t3.TextXAlignment = Enum.TextXAlignment.Left; t3.ZIndex = 5
 
-        makeBox("Player Information", "Username    : "..LocalPlayer.Name.."\nDisplay Name : "..LocalPlayer.DisplayName.."\nUser ID      : "..LocalPlayer.UserId.."\nLevel          : "..getMyLevel(), "👤", UDim2.fromOffset(10, 100), UDim2.new(0.5, -15, 0, 100))
+        local lvlTxt = getMyLevel() or "?"
+        makeBox("Player Information", "Username    : "..LocalPlayer.Name.."\nDisplay Name : "..LocalPlayer.DisplayName.."\nUser ID      : "..LocalPlayer.UserId.."\nLevel          : "..tostring(lvlTxt), "👤", UDim2.fromOffset(10, 100), UDim2.new(0.5, -15, 0, 100))
         makeBox("Game Information", "Game        : Blox Fruits\nPlace ID    : "..game.PlaceId.."\nServer      : Join Server 📶", "🎮", UDim2.new(0.5, 5, 0, 100), UDim2.new(0.5, -15, 0, 100))
-        makeBox("Update Information", "Version       : 21.2\nLatest Update : Full Bug Fix", "🔄", UDim2.fromOffset(10, 210), UDim2.new(0.5, -15, 0, 85))
-        
+        makeBox("Update Information", "Version       : 21.2\nFly Engine    : V5.2", "🔄", UDim2.fromOffset(10, 210), UDim2.new(0.5, -15, 0, 85))
         local banner = Instance.new("Frame", contentScroll)
         banner.Size = UDim2.new(0.5, -15, 0, 85); banner.Position = UDim2.new(0.5, 5, 0, 210)
         banner.BackgroundColor3 = Color3.fromRGB(0, 30, 15); banner.BackgroundTransparency = 0.3
@@ -648,13 +676,12 @@ local function showPage(page)
         title.BackgroundTransparency = 1; title.Text = "⚔️ AUTO PROGRESS FARM"
         title.TextColor3 = GREEN; title.Font = Enum.Font.GothamBlack; title.TextSize = 18
         title.TextXAlignment = Enum.TextXAlignment.Left; title.ZIndex = 5
-        
         local box1 = Instance.new("Frame", contentScroll)
         box1.Size = UDim2.new(1, -20, 0, 60); box1.Position = UDim2.fromOffset(10, 70)
         box1.BackgroundColor3 = Color3.fromRGB(15, 35, 25); box1.ZIndex = 4
         Instance.new("UICorner", box1).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", box1).Color = Color3.fromRGB(30, 100, 60); Instance.new("UIStroke", box1).Thickness = 1.5
-        makeToggle(box1, "Auto Farm + Hit + Float", function() return C.AllInOne end, function(v) 
+        local st1 = Instance.new("UIStroke", box1); st1.Color = Color3.fromRGB(30, 100, 60); st1.Thickness = 1.5
+        makeToggle(box1, "Auto Farm + Hit + Float", function() return C.AllInOne end, function(v)
             C.AllInOne = v
             if v then FarmMobMode = true; FarmBossMode = false; showPage("Farming") end
             if not v then cleanUtility() end
@@ -664,8 +691,8 @@ local function showPage(page)
         box2.Size = UDim2.new(1, -20, 0, 120); box2.Position = UDim2.fromOffset(10, 140)
         box2.BackgroundColor3 = Color3.fromRGB(15, 35, 25); box2.ZIndex = 4
         Instance.new("UICorner", box2).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", box2).Color = Color3.fromRGB(30, 100, 60); Instance.new("UIStroke", box2).Thickness = 1.5
-        makeToggle(box2, "Auto Farm Boss", function() return C.AllInOne and FarmBossMode end, function(v) 
+        local st2 = Instance.new("UIStroke", box2); st2.Color = Color3.fromRGB(30, 100, 60); st2.Thickness = 1.5
+        makeToggle(box2, "Auto Farm Boss", function() return C.AllInOne and FarmBossMode end, function(v)
             C.AllInOne = v
             if v then FarmBossMode = true; FarmMobMode = false; showPage("Farming") end
             if not v then cleanUtility() end
@@ -684,12 +711,10 @@ local function showPage(page)
             listFrame.BackgroundColor3 = Color3.fromRGB(20, 40, 30); listFrame.BorderSizePixel = 0; listFrame.ZIndex = 7
             listFrame.ScrollBarThickness = 2; listFrame.ScrollBarImageColor3 = GREEN
             Instance.new("UICorner", listFrame).CornerRadius = UDim.new(0, 6)
-            
             local allBossBtn = Instance.new("TextButton", listFrame)
             allBossBtn.Size = UDim2.new(1, 0, 0, 25); allBossBtn.BackgroundTransparency = 1
             allBossBtn.Text = "Semua Boss"; allBossBtn.TextColor3 = GREEN; allBossBtn.Font = Enum.Font.GothamBold; allBossBtn.TextSize = 11; allBossBtn.ZIndex = 8
             addConn(allBossBtn.MouseButton1Click:Connect(function() SelectedBoss = "Semua Boss"; BossDropdownOpen = false; showPage("Farming") end))
-
             for i, bName in ipairs(BOSS_LIST) do
                 local bBtn = Instance.new("TextButton", listFrame)
                 bBtn.Size = UDim2.new(1, 0, 0, 25); bBtn.Position = UDim2.fromOffset(0, i * 25)
@@ -704,29 +729,24 @@ local function showPage(page)
         box3.Size = UDim2.new(1, -20, 0, 60); box3.Position = UDim2.fromOffset(10, 270)
         box3.BackgroundColor3 = Color3.fromRGB(15, 35, 25); box3.ZIndex = 4
         Instance.new("UICorner", box3).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", box3).Color = Color3.fromRGB(30, 100, 60); Instance.new("UIStroke", box3).Thickness = 1.5
-        makeToggle(box3, "Auto Pindah Pulau (Fly)", function() return AutoQuest end, function(v) 
+        local st3 = Instance.new("UIStroke", box3); st3.Color = Color3.fromRGB(30, 100, 60); st3.Thickness = 1.5
+        makeToggle(box3, "Auto Pindah Pulau (Fly)", function() return AutoQuest end, function(v)
             AutoQuest = v
-            if not v then
-                if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-                if movementLock == "quest" then movementLock = nil end
-                questTargetPos = nil
-                local char = LocalPlayer.Character
-                if char then
-                    local hum = char:FindFirstChildOfClass("Humanoid")
-                    if hum then pcall(function() hum.PlatformStand = false end) end
-                end
+            if v then
+                if movementLock == "farm" then cleanUtility() end
+                movementLock = "quest"
+                questReached = false
+            else
+                questStopFly()
             end
         end, 15)
 
     elseif page == "Toko" then
         shopBtn.BackgroundColor3 = GREEN; shopTxt.TextColor3 = DARK; shopIcn.TextColor3 = DARK
-        
         local tabBar = Instance.new("Frame", contentScroll)
         tabBar.Size = UDim2.new(1, -20, 0, 35); tabBar.Position = UDim2.fromOffset(10, 10)
         tabBar.BackgroundColor3 = PANEL; tabBar.ZIndex = 4
         Instance.new("UICorner", tabBar).CornerRadius = UDim.new(0, 8)
-        
         local tabs = {"Swords", "Fruits", "Haki"}
         local tabW = 1/#tabs
         for i, t in ipairs(tabs) do
@@ -738,12 +758,11 @@ local function showPage(page)
             Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
             b.MouseButton1Click:Connect(function() shopTab = t; showPage("Toko") end)
         end
-
         local ab = Instance.new("Frame", contentScroll)
         ab.Size = UDim2.new(1, -20, 0, 130); ab.Position = UDim2.fromOffset(10, 55)
         ab.BackgroundColor3 = Color3.fromRGB(15, 35, 25); ab.ZIndex = 4
         Instance.new("UICorner", ab).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", ab).Color = Color3.fromRGB(30, 100, 60); Instance.new("UIStroke", ab).Thickness = 1.5
+        local stAb = Instance.new("UIStroke", ab); stAb.Color = Color3.fromRGB(30, 100, 60); stAb.Thickness = 1.5
         makeToggle(ab, "Auto-Buy Swords", function() return AutoBuySword end, function(v) AutoBuySword = v end, 10)
         makeToggle(ab, "Auto-Buy Fruits", function() return AutoBuyFruit end, function(v) AutoBuyFruit = v end, 55)
         makeToggle(ab, "Auto-Buy Haki", function() return AutoBuyHaki end, function(v) AutoBuyHaki = v end, 100)
@@ -755,44 +774,30 @@ local function showPage(page)
             row.Size = UDim2.new(1, -20, 0, 35); row.Position = UDim2.fromOffset(10, listY)
             row.BackgroundColor3 = (i%2==0) and PANEL or Color3.fromRGB(20, 45, 32); row.ZIndex = 4
             Instance.new("UICorner", row).CornerRadius = UDim.new(0, 6)
-            
             local nm = Instance.new("TextLabel", row)
             nm.Size = UDim2.new(0.5, 0, 1, 0); nm.Position = UDim2.fromOffset(10, 0)
             nm.BackgroundTransparency = 1; nm.Text = item[1]
             nm.TextColor3 = WHITE; nm.Font = Enum.Font.GothamBold; nm.TextSize = 11
             nm.TextXAlignment = Enum.TextXAlignment.Left; nm.ZIndex = 5
-            
             local pr = Instance.new("TextLabel", row)
             pr.Size = UDim2.new(0.3, 0, 1, 0); pr.Position = UDim2.new(0.5, 0, 0, 0)
             pr.BackgroundTransparency = 1; pr.Text = (item[3] and (tostring(item[3]).." Beli") or "Event/Boss")
             pr.TextColor3 = (item[3] and YELLOW or Color3.fromRGB(150, 150, 150))
             pr.Font = Enum.Font.Gotham; pr.TextSize = 10
             pr.TextXAlignment = Enum.TextXAlignment.Left; pr.ZIndex = 5
-            
             local buyBtn = Instance.new("TextButton", row)
             buyBtn.Size = UDim2.fromOffset(50, 22); buyBtn.Position = UDim2.new(1, -60, 0.5, -11)
             buyBtn.BackgroundColor3 = GREEN; buyBtn.Text = "BUY"
             buyBtn.TextColor3 = DARK; buyBtn.Font = Enum.Font.GothamBold; buyBtn.TextSize = 10; buyBtn.ZIndex = 5
             Instance.new("UICorner", buyBtn).CornerRadius = UDim.new(0, 6)
-            
             buyBtn.MouseButton1Click:Connect(function()
                 local key = shopTab .. ":" .. item[2]
                 local now = tick()
-                if buyCooldown[key] and (now - buyCooldown[key]) < 1.5 then
-                    return
-                end
+                if buyCooldown[key] and (now - buyCooldown[key]) < 1.5 then return end
                 buyCooldown[key] = now
                 buyBtn.Text = "..."
-                if shopTab == "Haki" then 
-                    buyHaki(item[2]) 
-                else 
-                    buyItem(item[2]) 
-                end
-                task.delay(0.5, function()
-                    if buyBtn and buyBtn.Parent then
-                        buyBtn.Text = "BUY"
-                    end
-                end)
+                if shopTab == "Haki" then buyHaki(item[2]) else buyItem(item[2]) end
+                task.delay(0.5, function() if buyBtn and buyBtn.Parent then buyBtn.Text = "BUY" end end)
             end)
             listY = listY + 40
         end
@@ -801,15 +806,14 @@ local function showPage(page)
         logBox.Size = UDim2.new(1, -20, 0, 100); logBox.Position = UDim2.fromOffset(10, listY + 10)
         logBox.BackgroundColor3 = Color3.fromRGB(10, 25, 15); logBox.ZIndex = 4
         Instance.new("UICorner", logBox).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", logBox).Color = GREEN; Instance.new("UIStroke", logBox).Thickness = 1.5
-        
+        local stLog = Instance.new("UIStroke", logBox); stLog.Color = GREEN; stLog.Thickness = 1.5
         local logTxt = Instance.new("TextLabel", logBox)
         logTxt.Size = UDim2.new(1, -20, 1, -20); logTxt.Position = UDim2.fromOffset(10, 10)
         logTxt.BackgroundTransparency = 1; logTxt.Text = "Log..."; logTxt.TextColor3 = WHITE
         logTxt.Font = Enum.Font.Gotham; logTxt.TextSize = 11; logTxt.TextXAlignment = Enum.TextXAlignment.Left
         logTxt.TextYAlignment = Enum.TextYAlignment.Top; logTxt.ZIndex = 5
         task.spawn(function()
-            while logTxt.Parent do
+            while logTxt.Parent and VENOX_RUNNING do
                 task.wait(0.5)
                 local t = ""
                 for i = math.max(1, #ShopLog - 4), #ShopLog do
@@ -821,11 +825,9 @@ local function showPage(page)
 
     elseif page == "About" then
         aboutBtn.BackgroundColor3 = GREEN; aboutTxt.TextColor3 = DARK; aboutIcn.TextColor3 = DARK
-        
         local topBar = Instance.new("Frame", contentScroll)
         topBar.Size = UDim2.new(1, -20, 0, 70); topBar.Position = UDim2.fromOffset(10, 10)
         topBar.BackgroundTransparency = 1
-        
         local logoBox = Instance.new("TextLabel", topBar)
         logoBox.Size = UDim2.fromOffset(60, 60); logoBox.Position = UDim2.fromOffset(10, 5)
         logoBox.BackgroundColor3 = DARK; logoBox.Text = "ℹ️"
@@ -833,13 +835,11 @@ local function showPage(page)
         logoBox.ZIndex = 5
         local lc = Instance.new("UICorner", logoBox); lc.CornerRadius = UDim.new(1, 0)
         local ls = Instance.new("UIStroke", logoBox); ls.Color = GREEN; ls.Thickness = 2
-        
         local t1 = Instance.new("TextLabel", topBar)
         t1.Size = UDim2.new(1, -100, 0, 30); t1.Position = UDim2.fromOffset(80, 5)
         t1.BackgroundTransparency = 1; t1.Text = "ABOUT VENOX HUB"
         t1.TextColor3 = WHITE; t1.Font = Enum.Font.GothamBlack; t1.TextSize = 20
         t1.TextXAlignment = Enum.TextXAlignment.Left; t1.ZIndex = 5
-        
         local t2 = Instance.new("TextLabel", topBar)
         t2.Size = UDim2.new(1, -100, 0, 20); t2.Position = UDim2.fromOffset(80, 30)
         t2.BackgroundTransparency = 1; t2.Text = "Informasi lengkap tentang script ini."
@@ -849,11 +849,10 @@ local function showPage(page)
         local row1 = Instance.new("Frame", contentScroll)
         row1.Size = UDim2.new(1, -20, 0, 100); row1.Position = UDim2.fromOffset(10, 90)
         row1.BackgroundTransparency = 1; row1.ZIndex = 4
-
         local infoBox = Instance.new("Frame", row1)
         infoBox.Size = UDim2.new(0.5, -5, 1, 0); infoBox.BackgroundColor3 = PANEL
         infoBox.ZIndex = 5; Instance.new("UICorner", infoBox).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", infoBox).Color = GREEN
+        local stInfo = Instance.new("UIStroke", infoBox); stInfo.Color = GREEN
         local it = Instance.new("TextLabel", infoBox)
         it.Size = UDim2.new(1, -20, 0, 25); it.Position = UDim2.fromOffset(10, 5)
         it.BackgroundTransparency = 1; it.Text = "👑 VENOX HUB INFO"
@@ -861,14 +860,14 @@ local function showPage(page)
         it.TextXAlignment = Enum.TextXAlignment.Left; it.ZIndex = 6
         local ib = Instance.new("TextLabel", infoBox)
         ib.Size = UDim2.new(1, -20, 1, -30); ib.Position = UDim2.fromOffset(10, 30)
-        ib.BackgroundTransparency = 1; ib.Text = "Nama    : VENOX HUB\nVersi     : V21.2\nStatus   : Pengembangan"
+        ib.BackgroundTransparency = 1; ib.Text = "Nama    : VENOX HUB\nVersi     : V21.2\nFly      : V5.2"
         ib.TextColor3 = WHITE; ib.Font = Enum.Font.Gotham; ib.TextSize = 11
         ib.TextWrapped = true; ib.TextXAlignment = Enum.TextXAlignment.Left; ib.TextYAlignment = Enum.TextYAlignment.Top; ib.ZIndex = 6
 
         local devBox = Instance.new("Frame", row1)
         devBox.Size = UDim2.new(0.5, -5, 1, 0); devBox.Position = UDim2.new(0.5, 5, 0, 0)
         devBox.BackgroundColor3 = PANEL; devBox.ZIndex = 5; Instance.new("UICorner", devBox).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", devBox).Color = GREEN
+        local stDev = Instance.new("UIStroke", devBox); stDev.Color = GREEN
         local dt = Instance.new("TextLabel", devBox)
         dt.Size = UDim2.new(1, -20, 0, 25); dt.Position = UDim2.fromOffset(10, 5)
         dt.BackgroundTransparency = 1; dt.Text = "👤 DEVELOPER"
@@ -883,7 +882,7 @@ local function showPage(page)
         local row2 = Instance.new("Frame", contentScroll)
         row2.Size = UDim2.new(1, -20, 0, 100); row2.Position = UDim2.fromOffset(10, 200)
         row2.BackgroundColor3 = PANEL; row2.ZIndex = 4; Instance.new("UICorner", row2).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", row2).Color = GREEN
+        local stRow2 = Instance.new("UIStroke", row2); stRow2.Color = GREEN
         local ct = Instance.new("TextLabel", row2)
         ct.Size = UDim2.new(1, -20, 0, 25); ct.Position = UDim2.fromOffset(10, 5)
         ct.BackgroundTransparency = 1; ct.Text = "📌 LATEST CHANGELOG"
@@ -891,18 +890,17 @@ local function showPage(page)
         ct.TextXAlignment = Enum.TextXAlignment.Left; ct.ZIndex = 6
         local cb = Instance.new("TextLabel", row2)
         cb.Size = UDim2.new(1, -20, 1, -30); cb.Position = UDim2.fromOffset(10, 30)
-        cb.BackgroundTransparency = 1; cb.Text = "• Full Bug Fix & Stability\n• Auto Quest Fly speed mulus & anti stik\n• NoClip otomatis saat fly\n• Ketinggian fly aman (22 stud)"
+        cb.BackgroundTransparency = 1; cb.Text = "• Fly V5.2 CFrame murni\n• Audit patch lengkap (B1-B20, T1-T15)\n• NoClip otomatis saat fly\n• Ketinggian fly aman (25 stud)"
         cb.TextColor3 = WHITE; cb.Font = Enum.Font.Gotham; cb.TextSize = 11
         cb.TextWrapped = true; cb.TextXAlignment = Enum.TextXAlignment.Left; cb.TextYAlignment = Enum.TextYAlignment.Top; cb.ZIndex = 6
 
         local row3 = Instance.new("Frame", contentScroll)
         row3.Size = UDim2.new(1, -20, 0, 100); row3.Position = UDim2.fromOffset(10, 310)
         row3.BackgroundTransparency = 1; row3.ZIndex = 4
-
         local helpBox = Instance.new("Frame", row3)
         helpBox.Size = UDim2.new(0.5, -5, 1, 0); helpBox.BackgroundColor3 = PANEL
         helpBox.ZIndex = 5; Instance.new("UICorner", helpBox).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", helpBox).Color = GREEN
+        local stHelp = Instance.new("UIStroke", helpBox); stHelp.Color = GREEN
         local ht = Instance.new("TextLabel", helpBox)
         ht.Size = UDim2.new(1, -20, 0, 25); ht.Position = UDim2.fromOffset(10, 5)
         ht.BackgroundTransparency = 1; ht.Text = "📞 HELP & INFORMATION"
@@ -917,7 +915,7 @@ local function showPage(page)
         local thanksBox = Instance.new("Frame", row3)
         thanksBox.Size = UDim2.new(0.5, -5, 1, 0); thanksBox.Position = UDim2.new(0.5, 5, 0, 0)
         thanksBox.BackgroundColor3 = PANEL; thanksBox.ZIndex = 5; Instance.new("UICorner", thanksBox).CornerRadius = UDim.new(0, 8)
-        Instance.new("UIStroke", thanksBox).Color = GREEN
+        local stThanks = Instance.new("UIStroke", thanksBox); stThanks.Color = GREEN
         local tt = Instance.new("TextLabel", thanksBox)
         tt.Size = UDim2.new(1, -20, 0, 25); tt.Position = UDim2.fromOffset(10, 5)
         tt.BackgroundTransparency = 1; tt.Text = "⭐ THANKS FOR USING"
@@ -936,34 +934,37 @@ farmBtn.MouseButton1Click:Connect(function() showPage("Farming") end)
 shopBtn.MouseButton1Click:Connect(function() showPage("Toko") end)
 aboutBtn.MouseButton1Click:Connect(function() showPage("About") end)
 
--- BUG 7 FIX: CharacterAdded handler
+-- ===== RESPAWN CLEANUP (T15) =====
 addConn(LocalPlayer.CharacterAdded:Connect(function(char)
-    if questFlyBV then 
-        pcall(function() questFlyBV:Destroy() end)
-        questFlyBV = nil 
-    end
-    if floatBV then
-        pcall(function() floatBV:Destroy() end)
-        floatBV = nil
-    end
+    questStopFly()
+    cleanUtility()
+    if floatBV then pcall(function() floatBV:Destroy() end) floatBV = nil end
     movementLock = nil
     questTargetPos = nil
+    task.wait(0.2)
+    if char and char:FindFirstChild("Humanoid") then
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then pcall(function() p.CanCollide = true end) end
+        end
+    end
 end))
 
--- MINIMIZE / RESTORE
+-- ===== MINIMIZE / RESTORE =====
 local ianim = false
+local lastPos = main.Position
 local function toggleUI(show)
     if ianim or not VENOX_RUNNING then return end
     ianim = true
     if show then
         floatingLogo.Visible = false
         main.Visible = true
-        local t = TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Size = UDim2.new(0, 600, 0, 380), Position = UDim2.new(0.5, -300, 0.5, -190)})
-        t:Play() 
+        local t = TweenService:Create(main, TweenInfo.new(0.3, Enum.EasingStyle.Back), {Size = UDim2.new(0, maxW, 0, maxH), Position = lastPos})
+        t:Play()
         t.Completed:Connect(function() ianim = false end)
     else
+        lastPos = main.Position
         local t = TweenService:Create(main, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {Size = UDim2.new(0, 0, 0, 0), Position = floatingLogo.Position})
-        t:Play() 
+        t:Play()
         t.Completed:Connect(function()
             main.Visible = false
             floatingLogo.Visible = true
@@ -972,27 +973,31 @@ local function toggleUI(show)
     end
 end
 
+local function fullShutdown()
+    VENOX_RUNNING = false
+    _G.VENOX_RUNNING_GLOBAL = false
+    questStopFly()
+    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+    table.clear(conns)
+    cleanUtility()
+    if gui then pcall(function() gui:Destroy() end) end
+    _G.VENOX_HUB = nil
+end
+
 addConn(minimize.MouseButton1Click:Connect(function() toggleUI(false) end))
 addConn(floatingLogo.MouseButton1Click:Connect(function() toggleUI(true) end))
-addConn(close.MouseButton1Click:Connect(function() 
-    VENOX_RUNNING = false
-    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-    cleanUtility()
-    if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-    movementLock = nil
-    questTargetPos = nil
-    gui:Destroy()
-    _G.VENOX_HUB = nil
+addConn(close.MouseButton1Click:Connect(function()
+    fullShutdown()
 end))
 
--- DRAG LOGIC
+-- ===== DRAG LOGIC =====
 local dragging = false
 local dragInput, dragStart, startPos
 local function updateDrag(input)
     local delta = input.Position - dragStart
     main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
 end
-title.InputBegan:Connect(function(input)
+dragBar.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true; dragStart = input.Position; startPos = main.Position
         input.Changed:Connect(function()
@@ -1000,21 +1005,26 @@ title.InputBegan:Connect(function(input)
         end)
     end
 end)
-title.InputChanged:Connect(function(input)
+dragBar.InputChanged:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
 end)
-UserInputService.InputChanged:Connect(function(input)
+addConn(UserInputService.InputChanged:Connect(function(input)
     if input == dragInput and dragging then updateDrag(input) end
-end)
+end))
+
+-- ===== RESPONSIVE UI SIZE (T10) =====
+local function updateUISize()
+    local vp = workspace.CurrentCamera.ViewportSize
+    local w = math.min(600, vp.X - 20)
+    local h = math.min(380, vp.Y - 40)
+    main.Size = UDim2.new(0, w, 0, h)
+    local sw = math.clamp(math.floor(w * 0.28), 110, 150)
+    sidebar.Size = UDim2.new(0, sw, 1, 0)
+    content.Position = UDim2.fromOffset(sw, 0)
+    content.Size = UDim2.new(1, -sw, 1, 0)
+end
+addConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(updateUISize))
 
 showPage("Home")
-_G.VENOX_HUB = {kill = function() 
-    VENOX_RUNNING = false
-    for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-    cleanUtility()
-    if questFlyBV then pcall(function() questFlyBV:Destroy() end) questFlyBV = nil end
-    movementLock = nil
-    questTargetPos = nil
-    gui:Destroy()
-end}
-print("[VENOX HUB V21.2] Full Bug Fix & Stability (Fly Final)") 
+_G.VENOX_HUB = {kill = fullShutdown}
+print("[VENOX HUB V21.2] Fly V5.2 Final - Audit Patched Lengkap")
