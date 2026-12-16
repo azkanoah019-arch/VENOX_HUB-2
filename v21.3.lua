@@ -1,4 +1,4 @@
--- VENOX HUB V21.2 | FLY V5.2 FINAL (AUDIT PATCHED LENGKAP)
+-- VENOX HUB V21.3 | FLY V5.2 FINAL (AUDIT PATCHED + COMBAT FIX)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -268,15 +268,28 @@ local function buyHaki(hakiName)
     return false
 end
 
+-- ===== COMBAT REMOTES (FIXED) =====
 local CombatRemotes = {}
-for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
-    if obj:IsA("RemoteEvent") then
-        local n = obj.Name:lower()
-        if string.find(n, "combat") or string.find(n, "melee") or string.find(n, "sword") or string.find(n, "attack") or string.find(n, "hit") then
-            table.insert(CombatRemotes, obj)
+local RegisterAttackRemote = nil
+local lastCombatRescan = 0
+
+local function rescanCombat()
+    table.clear(CombatRemotes)
+    RegisterAttackRemote = nil
+    for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+        if obj:IsA("RemoteEvent") then
+            local n = obj.Name:lower()
+            if n:find("combat") or n:find("melee") or n:find("sword")
+            or n:find("attack") or n:find("hit") then
+                table.insert(CombatRemotes, obj)
+            end
+            if obj.Name == "RegisterAttack" then
+                RegisterAttackRemote = obj
+            end
         end
     end
 end
+rescanCombat()
 
 local C = { AllInOne = false }
 local currentTarget = nil
@@ -438,10 +451,29 @@ task.spawn(function()
                         end
                         if tick() - lastAttackTime > 0.33 then
                             lastAttackTime = tick()
-                            for _, remote in ipairs(CombatRemotes) do pcall(function() remote:FireServer(currentTarget.HumanoidRootPart) end) end
+
+                            -- refresh remote list tiap 5 detik
+                            if tick() - lastCombatRescan > 5 then
+                                rescanCombat()
+                                lastCombatRescan = tick()
+                            end
+
+                            -- 1. Serangan senjata (Dual Katana / tool di karakter)
                             local tool = char:FindFirstChildOfClass("Tool")
-                            if tool then pcall(function() tool:Activate() end) end
-                            local vu = game:GetService("VirtualUser"); vu:CaptureController(); vu:ClickButton1(Vector2.new())
+                            if tool then
+                                local re = tool:FindFirstChild("RemoteEvent")
+                                if re and re:IsA("RemoteEvent") then
+                                    pcall(function() re:FireServer(currentTarget.HumanoidRootPart.Position) end)
+                                    pcall(function() re:FireServer(true) end)
+                                    pcall(function() re:FireServer(false) end)
+                                end
+                                pcall(function() tool:Activate() end)
+                            end
+
+                            -- 2. RegisterAttack (validasi damage — log lo nunjukin ini yang dipake Lunar)
+                            if RegisterAttackRemote then
+                                pcall(function() RegisterAttackRemote:FireServer(0.4, 1) end)
+                            end
                         end
                     else
                         if floatBV or noclipConn then cleanUtility() end
@@ -643,7 +675,7 @@ local function showPage(page)
         t1.TextXAlignment = Enum.TextXAlignment.Left; t1.ZIndex = 5
         local t2 = Instance.new("TextLabel", topBar)
         t2.Size = UDim2.new(1, -100, 0, 20); t2.Position = UDim2.fromOffset(90, 35)
-        t2.BackgroundTransparency = 1; t2.Text = "V21.2 • FLY V5.2"
+        t2.BackgroundTransparency = 1; t2.Text = "V21.3 • FLY V5.2"
         t2.TextColor3 = GREEN; t2.Font = Enum.Font.GothamBold; t2.TextSize = 12
         t2.TextXAlignment = Enum.TextXAlignment.Left; t2.ZIndex = 5
         local t3 = Instance.new("TextLabel", topBar)
@@ -655,7 +687,7 @@ local function showPage(page)
         local lvlTxt = getMyLevel() or "?"
         makeBox("Player Information", "Username    : "..LocalPlayer.Name.."\nDisplay Name : "..LocalPlayer.DisplayName.."\nUser ID      : "..LocalPlayer.UserId.."\nLevel          : "..tostring(lvlTxt), "👤", UDim2.fromOffset(10, 100), UDim2.new(0.5, -15, 0, 100))
         makeBox("Game Information", "Game        : Blox Fruits\nPlace ID    : "..game.PlaceId.."\nServer      : Join Server 📶", "🎮", UDim2.new(0.5, 5, 0, 100), UDim2.new(0.5, -15, 0, 100))
-        makeBox("Update Information", "Version       : 21.2\nFly Engine    : V5.2", "🔄", UDim2.fromOffset(10, 210), UDim2.new(0.5, -15, 0, 85))
+        makeBox("Update Information", "Version       : 21.3\nFly Engine    : V5.2", "🔄", UDim2.fromOffset(10, 210), UDim2.new(0.5, -15, 0, 85))
         local banner = Instance.new("Frame", contentScroll)
         banner.Size = UDim2.new(0.5, -15, 0, 85); banner.Position = UDim2.new(0.5, 5, 0, 210)
         banner.BackgroundColor3 = Color3.fromRGB(0, 30, 15); banner.BackgroundTransparency = 0.3
@@ -858,7 +890,7 @@ local function showPage(page)
         it.TextXAlignment = Enum.TextXAlignment.Left; it.ZIndex = 6
         local ib = Instance.new("TextLabel", infoBox)
         ib.Size = UDim2.new(1, -20, 1, -30); ib.Position = UDim2.fromOffset(10, 30)
-        ib.BackgroundTransparency = 1; ib.Text = "Nama    : VENOX HUB\nVersi     : V21.2\nFly      : V5.2"
+        ib.BackgroundTransparency = 1; ib.Text = "Nama    : VENOX HUB\nVersi     : V21.3\nFly      : V5.2"
         ib.TextColor3 = WHITE; ib.Font = Enum.Font.Gotham; ib.TextSize = 11
         ib.TextWrapped = true; ib.TextXAlignment = Enum.TextXAlignment.Left; ib.TextYAlignment = Enum.TextYAlignment.Top; ib.ZIndex = 6
 
@@ -888,7 +920,7 @@ local function showPage(page)
         ct.TextXAlignment = Enum.TextXAlignment.Left; ct.ZIndex = 6
         local cb = Instance.new("TextLabel", row2)
         cb.Size = UDim2.new(1, -20, 1, -30); cb.Position = UDim2.fromOffset(10, 30)
-        cb.BackgroundTransparency = 1; cb.Text = "• Fly V5.2 CFrame murni\n• Audit patch lengkap (B1-B20, T1-T15)\n• NoClip otomatis saat fly\n• Ketinggian fly aman (25 stud)"
+        cb.BackgroundTransparency = 1; cb.Text = "• Combat fix: Dual Katana Vector3 + RegisterAttack\n• Fly V5.2 CFrame murni\n• Audit patch lengkap\n• NoClip otomatis saat fly"
         cb.TextColor3 = WHITE; cb.Font = Enum.Font.Gotham; cb.TextSize = 11
         cb.TextWrapped = true; cb.TextXAlignment = Enum.TextXAlignment.Left; cb.TextYAlignment = Enum.TextYAlignment.Top; cb.ZIndex = 6
 
@@ -1025,4 +1057,4 @@ addConn(workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect
 
 showPage("Home")
 _G.VENOX_HUB = {kill = fullShutdown}
-print("[VENOX HUB V21.2] Fly V5.2 Final - Audit Patched Lengkap")
+print("[VENOX HUB V21.3] Fly V5.2 Final - Audit Patched + Combat Fix")
