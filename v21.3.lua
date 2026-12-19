@@ -1,9 +1,10 @@
--- VENOX HUB V21.3 | FLY V5.2 (PATCH #10 — FINAL)
+-- VENOX HUB V21.3 | FLY V5.2 (PATCH #10 + LEGACY COMBAT)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
 local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 
@@ -91,6 +92,18 @@ local function getCommF()
     return CommF
 end
 
+-- ===== COMBAT REMOTES (dari kode lama) =====
+local CombatRemotes = {}
+for _, obj in ipairs(ReplicatedStorage:GetDescendants()) do
+    if obj:IsA("RemoteEvent") then
+        local n = obj.Name:lower()
+        if n:find("combat") or n:find("melee") or n:find("sword")
+        or n:find("attack") or n:find("hit") then
+            table.insert(CombatRemotes, obj)
+        end
+    end
+end
+
 -- ===== COLORS =====
 local GREEN  = Color3.fromRGB(0, 210, 110)
 local DARK   = Color3.fromRGB(10, 20, 15)
@@ -171,7 +184,6 @@ title.TextColor3 = WHITE; title.Font = Enum.Font.GothamBold; title.TextSize = 12
 title.TextXAlignment = Enum.TextXAlignment.Left
 title.ZIndex = 4; title.Parent = sidebar
 
--- PATCH #10: dragBar lebih tinggi (52px) untuk gap lebih lega ke nav
 local dragBar = Instance.new("TextButton")
 dragBar.Size = UDim2.new(1, 0, 0, 52)
 dragBar.Position = UDim2.new(0, 0, 0, 0)
@@ -229,7 +241,6 @@ minimize.Font = Enum.Font.GothamBold; minimize.TextSize = 14; minimize.ZIndex = 
 Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 6)
 local minStroke = Instance.new("UIStroke", minimize); minStroke.Color = UIState.accent
 
--- PATCH #10: repositionTopButtons — stack vertikal kalau width < 200
 local function repositionTopButtons()
     local w = main.Size.X.Offset
     if w <= 0 then return end
@@ -660,7 +671,6 @@ local function doAttack()
     local now = tick()
     if now - lastAttackTime < ATTACK_INTERVAL then return end
     lastAttackTime = now
-
     local tool = char:FindFirstChildOfClass("Tool")
     if tool then
         local toolName = tool.Name
@@ -855,7 +865,7 @@ local function tryAcceptQuest(islandName, npcName)
     return false
 end
 
--- ===== AUTO FARM =====
+-- ===== AUTO FARM (LEGACY — float 9 studs, P=2500) =====
 task.spawn(function()
     while VENOX_RUNNING and _G.VENOX_RUNNING_GLOBAL do
         if not gui or not gui.Parent then
@@ -922,7 +932,6 @@ task.spawn(function()
                                     floatBV.MaxForce = Vector3.new(1e5, 1e5, 1e5)
                                     floatBV.Velocity = Vector3.zero
                                     floatBV.P = 2500
-                                    floatBV.D = 500
                                     floatBV.Parent = hrp
                                 end
                                 local delta = targetPos - hrp.Position
@@ -949,25 +958,32 @@ task.spawn(function()
     end
 end)
 
--- ===== AUTO HIT =====
+-- ===== AUTO HIT (V20.9 LOGIC — fire semua CombatRemotes + VirtualUser) =====
 task.spawn(function()
     while VENOX_RUNNING and _G.VENOX_RUNNING_GLOBAL do
         if not gui or not gui.Parent then
             task.wait(0.5)
         else
-            task.wait(0.05)
-            if currentTarget and currentTarget.Parent
-               and currentTarget:FindFirstChild("HumanoidRootPart")
-               and currentTarget:FindFirstChild("Humanoid")
-               and currentTarget.Humanoid.Health > 0
-               and C.AllInOne then
-                doAttack()
+            task.wait(0.02)
+            if currentTarget and currentTarget.Parent and currentTarget:FindFirstChild("HumanoidRootPart") and C.AllInOne then
+                local char = LocalPlayer.Character
+                if char then
+                    for _, remote in ipairs(CombatRemotes) do
+                        pcall(function() remote:FireServer(currentTarget.HumanoidRootPart) end)
+                    end
+                    local tool = char:FindFirstChildOfClass("Tool")
+                    if tool then pcall(function() tool:Activate() end) end
+                    pcall(function()
+                        VirtualUser:CaptureController()
+                        VirtualUser:ClickButton1(Vector2.new())
+                    end)
+                end
             end
         end
     end
 end)
 
--- ===== QUEST LOOP =====
+-- ===== QUEST LOOP (FLY — dari kode lama, CFrame pure) =====
 local function pickQuestIsland(lvl)
     if not lvl then return nil end
     for i = #QUEST_LIST, 1, -1 do
@@ -1789,7 +1805,7 @@ showPage = function(page, force)
         ct.TextXAlignment = Enum.TextXAlignment.Left; ct.ZIndex = 6
         local cb = Instance.new("TextLabel", row2)
         cb.Size = UDim2.new(1, -20, 1, -30); cb.Position = UDim2.fromOffset(10, 30)
-        cb.BackgroundTransparency = 1; cb.Text = "• PATCH #10: resize mid-tween fix\n• Buy button 60x28 (HP tap)\n• dragBar 52px + nav 57\n• Close/minimize stack guard\n• Notif max 6 + empty guard"
+        cb.BackgroundTransparency = 1; cb.Text = "• PATCH #10 + LEGACY COMBAT\n• Auto Farm float 9 studs (P=2500)\n• Auto Hit fire CombatRemotes + VirtualUser\n• Fly CFrame pure (speed 75/22)\n• Combat remotes auto-discovery\n• UI Settings/Guide/About + Notif\n• Minimize/Restore + Drag + Respawn"
         cb.TextColor3 = WHITE; cb.Font = Enum.Font.Gotham; cb.TextSize = 10
         cb.TextWrapped = true; cb.TextXAlignment = Enum.TextXAlignment.Left; cb.TextYAlignment = Enum.TextYAlignment.Top; cb.ZIndex = 6
 
@@ -1941,7 +1957,7 @@ addConn(LocalPlayer.CharacterAdded:Connect(function(char)
     end
 end))
 
--- ===== MINIMIZE / RESTORE (PATCH #10 — R1 resize mid-tween) =====
+-- ===== MINIMIZE / RESTORE =====
 local function toggleUI(show)
     if not VENOX_RUNNING then return end
     uiTransitionId = uiTransitionId + 1
@@ -2153,4 +2169,4 @@ updateUISize()
 showPage("Home")
 _G.VENOX_HUB = {kill = fullShutdown}
 pushNotif("VENOX HUB V21.3 loaded", GREEN)
-print("[VENOX HUB V21.3] Fly V5.2 - Patch #10")
+print("[VENOX HUB V21.3] Fly V5.2 - Patch #10 + Legacy Combat")
