@@ -1,4 +1,4 @@
--- VENOX HUB V21.3 | FLY V5.2 (PATCH #10 + LEGACY COMBAT)
+-- VENOX HUB V21.3 | FLY V5.2 (PATCH #11 — FLY FIX)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -448,7 +448,7 @@ local function isValidQuest(q)
     if not q or not q.Pos then return false end
     local p = q.Pos
     if math.abs(p.X) > 12000 or math.abs(p.Z) > 12000 then return false end
-    if p.Y < 0 or p.Y > 600 then return false end
+    if p.Y < 10 or p.Y > 600 then return false end
     return true
 end
 
@@ -457,7 +457,7 @@ local QUEST_FLY_SPEED_FAR = 75
 local QUEST_FLY_SPEED_NEAR = 22
 local QUEST_SLOW_RADIUS = 300
 local QUEST_NOCLIP = true
-local QUEST_FLY_HEIGHT = 25
+local QUEST_FLY_HEIGHT = 15
 
 local ShopLog = {}
 local shopTab = "Swords"
@@ -983,7 +983,7 @@ task.spawn(function()
     end
 end)
 
--- ===== QUEST LOOP (FLY — dari kode lama, CFrame pure) =====
+-- ===== QUEST LOOP (FLY — PATCH #11 ANTI LONCAT-LONCAT + ANTI STUCK) =====
 local function pickQuestIsland(lvl)
     if not lvl then return nil end
     for i = #QUEST_LIST, 1, -1 do
@@ -1009,10 +1009,18 @@ addConn(RunService.RenderStepped:Connect(function(dt)
         return
     end
     if movementLock == nil then movementLock = "quest" end
+
     local char = LocalPlayer.Character
     if not char or not char:FindFirstChild("HumanoidRootPart") or not char:FindFirstChildOfClass("Humanoid") then return end
     local hrp = char.HumanoidRootPart
     local hum = char:FindFirstChildOfClass("Humanoid")
+
+    -- PATCH #11: Destroy floatBV kalau nyangkut dari Auto Farm
+    if floatBV then
+        pcall(function() floatBV:Destroy() end)
+        floatBV = nil
+    end
+
     local lvl = getMyLevel()
     if not lvl then
         if tick() - lastLevelQuery > 5 then
@@ -1025,6 +1033,8 @@ addConn(RunService.RenderStepped:Connect(function(dt)
         end
     end
     if not lvl then return end
+
+    -- Level up → reset state
     if lastLevelSeen and lvl > lastLevelSeen then
         questReached = false
         questBlacklist = {}
@@ -1032,15 +1042,27 @@ addConn(RunService.RenderStepped:Connect(function(dt)
         questNilCount = {}
     end
     lastLevelSeen = lvl
+
     local bestIsland = pickQuestIsland(lvl)
     if not bestIsland then
         if questFlying then questStopFly() end
         return
     end
+
+    -- PATCH #11: Validasi koordinat pulau
+    if not isValidQuest(bestIsland) or bestIsland.Pos.Y < 10 then
+        questBlacklist[bestIsland.Name] = tick()
+        pushNotif("Invalid pos: " .. bestIsland.Name, RED)
+        return
+    end
+
+    -- PATCH #11: Kalau udah sampai pulau ini, diam di tempat
     if questReached and questLastIslandName == bestIsland.Name then
         if questFlying then questStopFly() end
         return
     end
+
+    -- Set target baru kalau ganti pulau
     if questLastIslandName ~= bestIsland.Name then
         questLastIslandName = bestIsland.Name
         questTargetPos = bestIsland.Pos + Vector3.new(0, QUEST_FLY_HEIGHT, 0)
@@ -1054,45 +1076,86 @@ addConn(RunService.RenderStepped:Connect(function(dt)
         questLastProgress = tick()
         questLastPos = hrp.Position
     end
+
     local targetPos = questTargetPos
     local delta = targetPos - hrp.Position
     local dist = delta.Magnitude
-    if (tick() - questLastProgress) > 3 and dist > QUEST_ARRIVAL_RADIUS then
-        if questLastPos and (hrp.Position - questLastPos).Magnitude < 1 then
-            questBlacklist[bestIsland.Name] = tick()
-            questTargetPos = nil
-            questLastProgress = tick()
+
+    -- PATCH #11: Anti-stuck — cuma blacklist kalau BETUL-BETUL gak gerak
+    if dist > QUEST_ARRIVAL_RADIUS and questLastPos then
+        local moved = (hrp.Position - questLastPos).Magnitude
+        if moved < 0.3 then
+            -- Gak gerak sama sekali
+            if (tick() - questLastProgress) > 5 then
+                questBlacklist[bestIsland.Name] = tick()
+                questTargetPos = nil
+                questLastProgress = tick()
+                questLastPos = hrp.Position
+                pushNotif("Stuck! Skip: " .. bestIsland.Name, YELLOW)
+                return
+            end
         else
+            -- Gerak — update posisi + reset timer
             questLastProgress = tick()
             questLastPos = hrp.Position
         end
     end
+
+    -- Fly ke target
     if dist > QUEST_ARRIVAL_RADIUS then
         questFlying = true
         questEnableNoclip()
-        hum.PlatformStand = true
+
+        -- PATCH #11: PlatformStand cuma di-set sekali
+        if not hum.PlatformStand then
+            hum.PlatformStand = true
+        end
+
+        -- PATCH #11: Guard kalau karakter jatuh ke laut
+        local curPos = hrp.Position
+        if curPos.Y < -50 then
+            questStopFly()
+            return
+        end
+
+        -- Speed adaptif
         local speed = QUEST_FLY_SPEED_FAR
         if dist < QUEST_SLOW_RADIUS then
             local ratio = dist / QUEST_SLOW_RADIUS
             speed = QUEST_FLY_SPEED_NEAR + (QUEST_FLY_SPEED_FAR - QUEST_FLY_SPEED_NEAR) * ratio
             speed = math.max(QUEST_FLY_SPEED_NEAR, speed)
         end
+
+        -- CFrame movement halus
         local dir = (dist > 0.1) and delta.Unit or Vector3.zero
         local step = math.min(speed * dt, dist)
-        local nextPos = hrp.Position + dir * step
+        local nextPos = curPos + dir * step
+
+        -- Smooth Y
         local targetY = targetPos.Y
-        local curY = hrp.Position.Y
-        local newY = curY + (targetY - curY) * math.min(dt * 4, 1)
+        local newY = curPos.Y + (targetY - curPos.Y) * math.min(dt * 3, 1)
         nextPos = Vector3.new(nextPos.X, newY, nextPos.Z)
-        if dir.Magnitude > 0.01 then
-            hrp.CFrame = CFrame.lookAt(nextPos, Vector3.new(targetPos.X, nextPos.Y, targetPos.Z))
+
+        -- Face target
+        if dist > 5 then
+            if dir.Magnitude > 0.01 then
+                hrp.CFrame = CFrame.lookAt(nextPos, Vector3.new(targetPos.X, newY, targetPos.Z))
+            else
+                hrp.CFrame = CFrame.new(nextPos)
+            end
         else
             hrp.CFrame = CFrame.new(nextPos)
         end
+
+        -- PATCH #11: Zero velocity cuma kalau kenceng (anti glitch)
+        if hrp.AssemblyLinearVelocity.Magnitude > 50 then
+            pcall(function() hrp.AssemblyLinearVelocity = Vector3.zero end)
+        end
     else
+        -- Sampai pulau
         questStopFly()
         questReached = true
-        if not questAccepted[bestIsland.Name] then
+        if not questAccepted[bestIsland.Name] and not questAcceptPending then
             task.spawn(function()
                 tryAcceptQuest(bestIsland.Name, bestIsland.NPC)
             end)
@@ -1473,23 +1536,35 @@ showPage = function(page, force)
         box3.BackgroundColor3 = Color3.fromRGB(15, 35, 25); box3.ZIndex = 4
         Instance.new("UICorner", box3).CornerRadius = UDim.new(0, 8)
         local st3 = Instance.new("UIStroke", box3); st3.Color = Color3.fromRGB(30, 100, 60); st3.Thickness = 1.5
+        -- PATCH #11: Toggle Auto Quest dengan reset lengkap
         makeToggle(box3, "Auto Pindah Pulau (Fly)", function() return AutoQuest end, function(v)
             AutoQuest = v
             if v then
+                if floatBV then pcall(function() floatBV:Destroy() end) floatBV = nil end
+                if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
+                noclipActive = false
                 if C.AllInOne then
                     C.AllInOne = false
                     currentTarget = nil
-                    cleanUtility()
                 end
                 movementLock = "quest"
                 questReached = false
                 questLastIslandName = nil
                 questTargetPos = nil
+                questLastProgress = 0
+                questLastPos = nil
                 questAcceptPending = false
+                questBlacklist = {}
+                questNilCount = {}
                 pushNotif("Auto Quest ON", UIState.accent)
             else
                 questStopFly()
                 movementLock = nil
+                questReached = false
+                questTargetPos = nil
+                questLastIslandName = nil
+                questLastProgress = 0
+                questLastPos = nil
                 pushNotif("Auto Quest OFF", RED)
             end
         end, 15)
@@ -1805,7 +1880,7 @@ showPage = function(page, force)
         ct.TextXAlignment = Enum.TextXAlignment.Left; ct.ZIndex = 6
         local cb = Instance.new("TextLabel", row2)
         cb.Size = UDim2.new(1, -20, 1, -30); cb.Position = UDim2.fromOffset(10, 30)
-        cb.BackgroundTransparency = 1; cb.Text = "• PATCH #10 + LEGACY COMBAT\n• Auto Farm float 9 studs (P=2500)\n• Auto Hit fire CombatRemotes + VirtualUser\n• Fly CFrame pure (speed 75/22)\n• Combat remotes auto-discovery\n• UI Settings/Guide/About + Notif\n• Minimize/Restore + Drag + Respawn"
+        cb.BackgroundTransparency = 1; cb.Text = "• PATCH #11: Fly anti loncat-loncat\n• Destroy floatBV sebelum fly\n• PlatformStand set sekali\n• Anti-stuck threshold 0.3 stud\n• Guard Y < -50 (jatuh laut)\n• QUEST_FLY_HEIGHT 25 → 15\n• Toggle reset semua state"
         cb.TextColor3 = WHITE; cb.Font = Enum.Font.Gotham; cb.TextSize = 10
         cb.TextWrapped = true; cb.TextXAlignment = Enum.TextXAlignment.Left; cb.TextYAlignment = Enum.TextYAlignment.Top; cb.ZIndex = 6
 
@@ -2169,4 +2244,4 @@ updateUISize()
 showPage("Home")
 _G.VENOX_HUB = {kill = fullShutdown}
 pushNotif("VENOX HUB V21.3 loaded", GREEN)
-print("[VENOX HUB V21.3] Fly V5.2 - Patch #10 + Legacy Combat")
+print("[VENOX HUB V21.3] Fly V5.2 - Patch #11 (Fly Fix)")
